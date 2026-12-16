@@ -2,25 +2,25 @@
 set -u
 
 CONFIG="$HOME/.config/wallker/wallker-config"
-
 WALLPAPER_DIR=""
 WALLPAPER_TIMER=""
-
-CONFIG_CHANGED=false
 TIMER_CHANGED=false
-BLACK=false
+COLOR_NAME=""
 
-save_config() {
-    cat >"$CONFIG" <<EOF
-WALLPAPER_DIR="$WALLPAPER_DIR"
-WALLPAPER_TIMER="$WALLPAPER_TIMER"
-EOF
+set_config() {
+	local key=$1
+	local value=$2
+	if grep -q "^${key}=" "${CONFIG}"; then
+		sed -i "s|^${key}=.*|${key}=${value}|" "${CONFIG}"
+	else
+		echo "${key}=${value}" >>"${CONFIG}"
+	fi
 }
 
 update_timer() {
-    local systemd_user_dir="$HOME/.config/systemd/user"
+	local systemd_user_dir="$HOME/.config/systemd/user"
 
-    cat >"$systemd_user_dir/wallker.timer" <<EOF
+	cat >"$systemd_user_dir/wallker.timer" <<EOF
 [Unit]
 Description=Wallker: Wallpaper rotation timer
 
@@ -34,95 +34,190 @@ Unit=wallker.service
 WantedBy=timers.target
 EOF
 
-    systemctl --user daemon-reload
-    systemctl --user restart wallker.timer
+	systemctl --user daemon-reload
+	systemctl --user restart wallker.timer
+}
+
+set_solid_wallpaper() {
+	local COLOR_NAME="$1"
+	declare -A COLORS=(
+		[black]="#000000"
+		[white]="#FFFFFF"
+		[red]="#FF0000"
+		[green]="#008000"
+		[blue]="#0000FF"
+		[yellow]="#FFFF00"
+		[cyan]="#00FFFF"
+		[magenta]="#FF00FF"
+		[orange]="#FFA500"
+		[purple]="#800080"
+		[gray]="#808080"
+		[silver]="#C0C0C0"
+		[gold]="#FFD700"
+		[pink]="#FFC0CB"
+		[navy]="#000080"
+	)
+	if [[ -v COLORS[$COLOR_NAME] ]]; then
+		COLOR_NAME="${COLORS[$COLOR_NAME]}"
+	elif [[ ! "$COLOR_NAME" =~ ^#([[:xdigit:]]{3}|[[:xdigit:]]{6})$ ]]; then
+		exit 1
+	fi
+	convert -size 1920x1080 "xc:$COLOR_NAME" /tmp/solid.png
+	feh --bg-fill /tmp/solid.png
 }
 
 set_wallpaper() {
-    feh --randomize --bg-fill "$WALLPAPER_DIR"
+	local set_image=(feh --randomize --bg-fill "$WALLPAPER_DIR")
 
-    if [[ "$BLACK" == true ]]; then
-        BLACK_PIXEL="iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
-        echo $BLACK_PIXEL | base64 -d | feh --bg-fill -
-    fi
+	if [[ "$SPAN" == true ]]; then
+		set_image+=(--no-xinerama)
+	fi
+
+	if [[ "$COLOR" == true ]]; then
+		set_solid_wallpaper $COLOR_NAME
+	else
+		"${set_image[@]}"
+	fi
 }
 
 show_help() {
-    echo 'Usage:
+	echo 'Usage:
 wallker [OPTIONS]
 
 Options:
--t, --timer TIME     Set wallpaper rotation interval
--d, --dir DIR        Set wallpaper directory
--b, --black          Set a fixed black wallpaper
--h, --help           Show this help
+-t, --timer TIME    Set wallpaper rotation interval
+-d, --dir   DIR     Set wallpaper directory or a specific image
+-c, --color COLOR   Set wallpaper to a solid color (color name or HEX)
+                    Available colors:
+                        black	white	gray
+                        red   	green	blue
+                        yellow	cyan	magenta
+                        orange	pink	navy
+                        purple	silver	gold
+
+-s, --span          Span a single wallpaper across all displays
+--status            Show Wallker service status and configuration
+-h, --help          Show this help message
+
+----------------------------------------------------------------------
 
 Examples:
 wallker --timer 5m
+wallker --timer 1h
+wallker --timer 30s
 wallker --dir ~/Pictures/Wallpapers
+wallker --dir ~/Pictures/Wallpapers/my-favourite-wallpaper.png
+wallker --color navy
+wallker --color #B7C9B2
+wallker --span
+
 '
 }
 
 # Read configuration
 source "$CONFIG"
 
+# Volatile settings
+COLOR=false
+COLOR_NAME=""
+SPAN=false
+
 # Parse arguments
 while [[ $# -gt 0 ]]; do
-    case "$1" in
+	case "$1" in
 
-    -t | --timer)
-        if [[ -z "${2:-}" ]]; then
-            echo "Error: --timer requires an argument."
-            exit 1
-        fi
+	-t | --timer)
+		if [[ -z "${2:-}" ]]; then
+			echo "Error: --timer requires an argument."
+			exit 1
+		fi
+		WALLPAPER_TIMER="$2"
+		TIMER_CHANGED=true
+		shift 2
+		;;
 
-        WALLPAPER_TIMER="$2"
-        CONFIG_CHANGED=true
-        TIMER_CHANGED=true
-        shift 2
-        ;;
+	-d | --dir)
+		if [[ -z "${2:-}" ]]; then
+			echo "Error: --dir requires an argument."
+			exit 1
+		fi
+		WALLPAPER_DIR="$2"
+		shift 2
+		;;
+	-c | --color)
+		if [[ $# -lt 2 ]]; then
+			echo 'Usage:
+wallker [OPTIONS]
 
-    -d | --dir)
-        if [[ -z "${2:-}" ]]; then
-            echo "Error: --dir requires an argument."
-            exit 1
-        fi
+Options:
+-c, --color COLOR   Set wallpaper to a solid color (color name or HEX)
+                    Available colors:
+                        black	white	gray
+                        red   	green	blue
+                        yellow	cyan	magenta
+                        orange	pink	navy
+                        purple	silver	gold
 
-        WALLPAPER_DIR="$2"
-        CONFIG_CHANGED=true
-        shift 2
-        ;;
-    -b | --black)
-        CONFIG_CHANGED=true
-        TIMER_CHANGED=true
-        BLACK=true
-        shift 1
-        ;;
-    -h | --help)
-        show_help
-        exit 0
-        ;;
+----------------------------------------------------------------------
 
-    -*)
-        echo "Error: unknown option: $1"
-        echo "Try 'wallker --help' for more information."
-        exit 1
-        ;;
+Examples:
+	wallker --color navy
+	wallker --color #B7C9B2
 
-    *)
-        echo "Error: unexpected argument: $1"
-        exit 1
-        ;;
+'
+			exit 0
+		fi
+		COLOR=true
+		COLOR_NAME=$2
+		shift 2
+		;;
+	-s | --span)
+		SPAN=true
+		shift 1
+		;;
+	--status)
+		systemctl --user list-timers wallker.timer --no-pager
+		echo
+		echo
+		systemctl --user status wallker.timer --no-pager
+		echo
+		echo
+		systemctl --user status wallker.service --no-pager
+		echo
+		echo
 
-    esac
+		echo
+		echo "> Wallker Configuration file:
+~/.config/wallker/wallker-config
+"
+		cat ~/.config/wallker/wallker-config
+		exit 0
+		;;
+	-h | --help)
+		show_help
+		exit 0
+		;;
+	-*)
+		echo "Error: unknown option: $1"
+		echo "Try 'wallker --help' for more information."
+		exit 1
+		;;
+	*)
+		echo "Error: unexpected argument: $1"
+		exit 1
+		;;
+	esac
 done
-# Apply configuration changes
-if [[ "$CONFIG_CHANGED" == true ]]; then
-    save_config
-fi
+
+# Apply settings
+set_config "WALLPAPER_TIMER" "$WALLPAPER_TIMER"
+set_config "WALLPAPER_DIR" "$WALLPAPER_DIR"
+set_config "COLOR" "$COLOR"
+set_config "COLOR_NAME" "$COLOR_NAME"
+set_config "SPAN" "$SPAN"
 
 if [[ "$TIMER_CHANGED" == true ]]; then
-    update_timer
+	update_timer
 fi
 
 # Change wallpaper
