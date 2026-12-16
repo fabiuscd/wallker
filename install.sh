@@ -50,7 +50,7 @@ Description=Wallker: Wallpaper rotation timer
 [Timer]
 OnBootSec=$WALLPAPER_TIMER
 OnUnitActiveSec=$WALLPAPER_TIMER
-AccuracySec=1s
+AccuracySec=1us
 Unit=wallker.service
 
 [Install]
