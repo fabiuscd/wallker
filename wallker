@@ -4,8 +4,9 @@ set -u
 CONFIG="$HOME/.config/wallker/wallker-config"
 WALLPAPER_DIR=""
 WALLPAPER_TIMER=""
-TIMER_CHANGED=false
+SPAN=""
 COLOR_NAME=""
+TIMER_CHANGED=false
 
 set_config() {
 	local key=$1
@@ -95,7 +96,8 @@ Options:
                         orange	pink	navy
                         purple	silver	gold
 
--s, --span          Span a single wallpaper across all displays
+-s, --span          Span one wallpaper across all monitors
+-ns, --no-span      Use separate wallpapers for each monitor
 --status            Show Wallker service status and configuration
 -h, --help          Show this help message
 
@@ -110,6 +112,7 @@ wallker --dir ~/Pictures/Wallpapers/my-favourite-wallpaper.png
 wallker --color navy
 wallker --color #B7C9B2
 wallker --span
+wallker --no-span
 
 '
 }
@@ -120,7 +123,6 @@ source "$CONFIG"
 # Volatile settings
 COLOR=false
 COLOR_NAME=""
-SPAN=false
 
 # Parse arguments
 while [[ $# -gt 0 ]]; do
@@ -173,6 +175,10 @@ Examples:
 		;;
 	-s | --span)
 		SPAN=true
+		shift 1
+		;;
+	-ns | --no-span)
+		SPAN=false
 		shift 1
 		;;
 	--status)
