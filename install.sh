@@ -12,7 +12,7 @@ WALLKER_PATH="$HOME/.local/bin"
 WALLKER_CONFIG="$HOME/.config/wallker"
 SYSTEMD_USER_DIR="$HOME/.config/systemd/user"
 
-WALLPAPER_DIR="$WALLKER_CONFIG/wallpapers"
+WALLPAPER_DIR="$WALLKER_CONFIG/wallpapers/gruvbox/3856x1080_generative"
 WALLPAPER_TIMER="5m"
 
 # Create directories
